@@ -1,0 +1,2257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Voice Changer Pro - Web App</title>
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --accent: #58a6ff;
+            --accent-glow: rgba(88, 166, 255, 0.4);
+            --accent-dim: rgba(88, 166, 255, 0.15);
+            --danger: #f85149;
+            --success: #3fb950;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --text-muted: #6e7681;
+            --border: #30363d;
+            --radius-sm: 6px;
+            --radius-md: 10px;
+            --radius-lg: 16px;
+            --transition: 180ms ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+
+        /* Background atmosphere */
+        .bg-atmosphere {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .bg-atmosphere::before {
+            content: '';
+            position: absolute;
+            top: -200px;
+            right: -200px;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, var(--accent-dim) 0%, transparent 70%);
+            animation: pulse 8s ease-in-out infinite;
+        }
+
+        .bg-atmosphere::after {
+            content: '';
+            position: absolute;
+            bottom: -150px;
+            left: -150px;
+            width: 400px;
+            height: 400px;
+            background: radial-gradient(circle, rgba(56, 185, 80, 0.08) 0%, transparent 70%);
+            animation: pulse 10s ease-in-out infinite reverse;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.4; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.1); }
+        }
+
+        .app {
+            position: relative;
+            z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            padding: 32px 16px 24px;
+        }
+
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent) 0%, #a371f7 100%);
+            border-radius: var(--radius-md);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 24px var(--accent-glow);
+        }
+
+        .logo-icon svg {
+            width: 28px;
+            height: 28px;
+            stroke: white;
+        }
+
+        h1 {
+            font-size: clamp(28px, 5vw, 40px);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 15px;
+            margin-top: 6px;
+            font-weight: 400;
+        }
+
+        /* Main layout */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        @media (min-width: 900px) {
+            .main-grid {
+                grid-template-columns: 360px 1fr;
+            }
+        }
+
+        /* Panel */
+        .panel {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-tertiary);
+        }
+
+        .panel-title {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+        }
+
+        .panel-content {
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Control groups */
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .control-label {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .control-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .control-row > * {
+            flex: 1;
+        }
+
+        /* Select */
+        select {
+            width: 100%;
+            padding: 12px 14px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: border-color var(--transition), box-shadow var(--transition);
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            padding-right: 40px;
+        }
+
+        select:hover { border-color: var(--accent); }
+        select:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim);
+        }
+
+        /* Slider */
+        .slider-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: var(--bg-primary);
+            border-radius: 3px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            transition: transform var(--transition), box-shadow var(--transition);
+            box-shadow: 0 2px 8px var(--accent-glow);
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 16px var(--accent-glow);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent);
+            border: none;
+            cursor: pointer;
+        }
+
+        .slider-value {
+            min-width: 44px;
+            text-align: right;
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        /* Toggle button */
+        .toggle-btn {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 14px 20px;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+
+        .toggle-btn.primary {
+            background: linear-gradient(135deg, var(--accent) 0%, #a371f7 100%);
+            color: white;
+            box-shadow: 0 4px 16px var(--accent-dim);
+        }
+
+        .toggle-btn.primary:hover {
+            box-shadow: 0 6px 24px var(--accent-glow);
+            transform: translateY(-1px);
+        }
+
+        .toggle-btn.primary:active { transform: translateY(0); }
+
+        .toggle-btn.danger {
+            background: linear-gradient(135deg, var(--danger) 0%, #da3633 100%);
+            color: white;
+            box-shadow: 0 4px 16px rgba(248, 81, 73, 0.25);
+        }
+
+        .toggle-btn.danger:hover {
+            box-shadow: 0 6px 24px rgba(248, 81, 73, 0.4);
+            transform: translateY(-1px);
+        }
+
+        .toggle-btn.secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .toggle-btn.secondary:hover {
+            background: var(--border);
+        }
+
+        .toggle-btn .icon {
+            width: 18px;
+            height: 18px;
+            stroke: currentColor;
+        }
+
+        .toggle-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Status indicator */
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px;
+            background: var(--bg-primary);
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            transition: background var(--transition), box-shadow var(--transition);
+        }
+
+        .status-dot.active {
+            background: var(--success);
+            box-shadow: 0 0 12px var(--success);
+        }
+
+        .status-text {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+        }
+
+        .status-text.active { color: var(--success); }
+
+        /* Textarea */
+        textarea {
+            width: 100%;
+            min-height: 100px;
+            padding: 12px 14px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color var(--transition), box-shadow var(--transition);
+        }
+
+        textarea::placeholder { color: var(--text-muted); }
+        textarea:hover { border-color: var(--accent); }
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-dim);
+        }
+
+        /* Button group */
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-group .toggle-btn { flex: 1; }
+
+        /* Visualizer */
+        .visualizer {
+            height: 120px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .visualizer canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .visualizer-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+        /* Presets grid */
+        .presets-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .preset-btn {
+            padding: 12px 10px;
+            background: var(--bg-primary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            color: var(--text-secondary);
+            font-size: 12px;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            text-align: left;
+            transition: all var(--transition);
+        }
+
+        .preset-btn:hover {
+            background: var(--bg-tertiary);
+            border-color: var(--accent);
+            color: var(--text-primary);
+        }
+
+        .preset-btn.active {
+            background: var(--accent-dim);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* Main content area */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Audio player section */
+        .audio-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+        }
+
+        .audio-section-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-tertiary);
+        }
+
+        .audio-section-title {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+        }
+
+        .audio-player {
+            padding: 24px;
+        }
+
+        .file-dropzone {
+            border: 2px dashed var(--border);
+            border-radius: var(--radius-md);
+            padding: 40px 20px;
+            text-align: center;
+            transition: all var(--transition);
+            cursor: pointer;
+        }
+
+        .file-dropzone:hover,
+        .file-dropzone.drag-over {
+            border-color: var(--accent);
+            background: var(--accent-dim);
+        }
+
+        .dropzone-icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 16px;
+            stroke: var(--text-muted);
+        }
+
+        .dropzone-text {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .dropzone-hint {
+            color: var(--text-muted);
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        .audio-loaded {
+            display: none;
+        }
+
+        .audio-loaded.visible {
+            display: block;
+        }
+
+        .file-dropzone.has-file .audio-loaded {
+            display: block;
+        }
+
+        .file-dropzone.has-file .audio-empty {
+            display: none;
+        }
+
+        .audio-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px;
+            background: var(--bg-tertiary);
+            border-radius: var(--radius-sm);
+            margin-bottom: 16px;
+        }
+
+        .audio-info-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--accent-dim);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .audio-info-icon svg {
+            width: 24px;
+            height: 24px;
+            stroke: var(--accent);
+        }
+
+        .audio-info-details {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .audio-info-name {
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .audio-info-meta {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .audio-controls {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .audio-btn {
+            width: 48px;
+            height: 48px;
+            border: none;
+            border-radius: 50%;
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all var(--transition);
+        }
+
+        .audio-btn:hover {
+            background: var(--border);
+        }
+
+        .audio-btn.primary {
+            background: var(--accent);
+            color: white;
+            box-shadow: 0 4px 16px var(--accent-dim);
+        }
+
+        .audio-btn.primary:hover {
+            box-shadow: 0 6px 24px var(--accent-glow);
+        }
+
+        .audio-btn svg {
+            width: 20px;
+            height: 20px;
+            stroke: currentColor;
+        }
+
+        .progress-bar {
+            flex: 1;
+            height: 6px;
+            background: var(--bg-primary);
+            border-radius: 3px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent) 0%, #a371f7 100%);
+            border-radius: 3px;
+            transition: width 100ms linear;
+        }
+
+        .time-display {
+            font-size: 13px;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-secondary);
+            min-width: 90px;
+            text-align: right;
+        }
+
+        /* Effect visualization */
+        .effect-viz {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+        }
+
+        .effect-viz-title {
+            font-size: 14px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+
+        .effect-chain {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .effect-node {
+            padding: 10px 16px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            transition: all var(--transition);
+        }
+
+        .effect-node.active {
+            background: var(--accent-dim);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .effect-node.source {
+            background: var(--success);
+            border-color: var(--success);
+            color: white;
+        }
+
+        .effect-node.output {
+            background: var(--danger);
+            border-color: var(--danger);
+            color: white;
+        }
+
+        .arrow {
+            color: var(--text-muted);
+            font-size: 18px;
+        }
+
+        /* Download section */
+        .download-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+        }
+
+        .download-btn {
+            width: 100%;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 32px 16px;
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        footer a {
+            color: var(--accent);
+            text-decoration: none;
+        }
+
+        footer a:hover { text-decoration: underline; }
+
+        /* Toast notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            padding: 14px 20px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            animation: slideIn 300ms ease;
+            max-width: 360px;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(100%); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .toast.success { border-left: 3px solid var(--success); }
+        .toast.error { border-left: 3px solid var(--danger); }
+        .toast.info { border-left: 3px solid var(--accent); }
+
+        .toast-icon { width: 20px; height: 20px; flex-shrink: 0; }
+        .toast.success .toast-icon { stroke: var(--success); }
+        .toast.error .toast-icon { stroke: var(--danger); }
+        .toast.info .toast-icon { stroke: var(--accent); }
+
+        .toast-message { flex: 1; font-size: 13px; }
+
+        /* Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-primary); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+    </style>
+</head>
+<body>
+    <div class="bg-atmosphere"></div>
+    <div class="app">
+        <header>
+            <div class="logo">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5">
+                        <path d="M3 9v6h4l5 5V4L7 9H3z"/>
+                        <path d="M14 9v6h4l-5 5v-6H14z"/>
+                    </svg>
+                </div>
+                <h1>Voice Changer Pro</h1>
+            </div>
+            <p class="subtitle">Real-time voice transformation, audio effects &amp; text-to-speech</p>
+        </header>
+
+        <div class="main-grid">
+            <!-- Left Panel: Controls -->
+            <aside class="panel">
+                <!-- Input Source -->
+                <div class="panel-header">
+                    <span class="panel-title">Input Source</span>
+                </div>
+                <div class="panel-content">
+                    <div class="control-group">
+                        <label class="control-label">Source</label>
+                        <select id="source-select">
+                            <option value="microphone">🎤 Microphone</option>
+                            <option value="file">📁 Audio File</option>
+                            <option value="tts">🗣️ Text-to-Speech</option>
+                        </select>
+                    </div>
+
+                    <!-- Mic status -->
+                    <div id="mic-status-group" class="control-group">
+                        <div class="status-indicator">
+                            <div class="status-dot" id="mic-dot"></div>
+                            <span class="status-text" id="mic-status-text">Microphone inactive</span>
+                        </div>
+                    </div>
+
+                    <!-- File input (hidden, shown when file selected) -->
+                    <div id="file-controls" class="control-group" style="display: none;">
+                        <label class="control-label">Loaded File</label>
+                        <div style="display: flex; gap: 8px;">
+                            <span id="file-name" style="flex: 1; padding: 10px 12px; background: var(--bg-primary); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 13px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">No file selected</span>
+                            <button class="toggle-btn secondary" id="clear-file" style="padding: 10px 14px; white-space: nowrap;">
+                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- TTS input -->
+                    <div id="tts-controls" class="control-group" style="display: none;">
+                        <label class="control-label">Text to Speak</label>
+                        <textarea id="tts-text" placeholder="Enter text to convert to speech..."></textarea>
+                        <div class="control-row">
+                            <select id="tts-voice">
+                                <option value="">Default Browser Voice</option>
+                            </select>
+                            <select id="tts-effect">
+                                <option value="none">No Effect</option>
+                                <option value="robot">🤖 Robot</option>
+                                <option value="echo">🏔️ Echo</option>
+                                <option value="pitch-up">⬆️ Pitch Up</option>
+                                <option value="pitch-down">⬇️ Pitch Down</option>
+                            </select>
+                        </div>
+                        <div class="btn-group">
+                            <button class="toggle-btn primary" id="tts-speak">
+                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                                Speak
+                            </button>
+                            <button class="toggle-btn secondary" id="tts-stop">
+                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                                Stop
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Voice Effects -->
+                <div class="panel-header">
+                    <span class="panel-title">Voice Effects</span>
+                </div>
+                <div class="panel-content">
+                    <div class="control-group">
+                        <label class="control-label">Effect Preset</label>
+                        <select id="effect-preset">
+                            <option value="none">None (Clean)</option>
+                            <option value="robot">🤖 Robot Voice</option>
+                            <option value="chipmunk">🐿️ Chipmunk</option>
+                            <option value="deep">🎭 Deep Voice</option>
+                            <option value="alien">👽 Alien</option>
+                            <option value="radio">📻 Vintage Radio</option>
+                            <option value="telephone">☎️ Telephone</option>
+                            <option value="underwater">🌊 Underwater</option>
+                            <option value="megaphone">📢 Megaphone</option>
+                            <option value="ghost">👻 Ghost</option>
+                            <option value="announcer">🎤 Announcer</option>
+                            <option value="distortion">🎸 Distortion</option>
+                            <option value="custom">⚙️ Custom...</option>
+                        </select>
+                    </div>
+
+                    <!-- Custom effect controls (shown when 'custom' selected) -->
+                    <div id="custom-controls" style="display: none;">
+                        <div class="control-group">
+                            <label class="control-label">Pitch Shift <span class="slider-value" id="pitch-value">0</span>st</label>
+                            <input type="range" id="pitch-shift" min="-12" max="12" step="1" value="0">
+                        </div>
+                        <div class="control-group">
+                            <label class="control-label">Formant Shift <span class="slider-value" id="formant-value">1.00</span>x</label>
+                            <input type="range" id="formant-shift" min="0.5" max="2" step="0.01" value="1">
+                        </div>
+                        <div class="control-group">
+                            <label class="control-label">Echo Delay <span class="slider-value" id="echo-delay-value">0</span>ms</label>
+                            <input type="range" id="echo-delay" min="0" max="500" step="10" value="0">
+                        </div>
+                        <div class="control-group">
+                            <label class="control-label">Echo Feedback <span class="slider-value" id="echo-fb-value">0%</span></label>
+                            <input type="range" id="echo-feedback" min="0" max="80" step="5" value="0">
+                        </div>
+                        <div class="control-group">
+                            <label class="control-label">Reverb Mix <span class="slider-value" id="reverb-value">0%</span></label>
+                            <input type="range" id="reverb-mix" min="0" max="100" step="5" value="0">
+                        </div>
+                        <div class="control-group">
+                            <label class="control-label">Distortion <span class="slider-value" id="dist-value">0%</span></label>
+                            <input type="range" id="distortion" min="0" max="100" step="5" value="0">
+                        </div>
+                        <div class="control-group">
+                            <label class="control-label">Ring Mod (Hz) <span class="slider-value" id="ring-value">0</span></label>
+                            <input type="range" id="ring-mod" min="0" max="200" step="5" value="0">
+                        </div>
+                        <div class="control-group">
+                            <label class="control-label">Lowpass Filter <span class="slider-value" id="lowpass-value">20000</span>Hz</label>
+                            <input type="range" id="lowpass" min="200" max="20000" step="100" value="20000">
+                        </div>
+                        <div class="control-group">
+                            <label class="control-label">Highpass Filter <span class="slider-value" id="highpass-value">20</span>Hz</label>
+                            <input type="range" id="highpass" min="20" max="2000" step="10" value="20">
+                        </div>
+                    </div>
+
+                    <!-- Global intensity -->
+                    <div class="control-group">
+                        <label class="control-label">Global Intensity <span class="slider-value" id="intensity-value">100%</span></label>
+                        <input type="range" id="intensity" min="0" max="100" step="1" value="100">
+                    </div>
+                </div>
+
+                <!-- Output & Recording -->
+                <div class="panel-header">
+                    <span class="panel-title">Output &amp; Recording</span>
+                </div>
+                <div class="panel-content">
+                    <div class="status-indicator">
+                        <div class="status-dot" id="processing-dot"></div>
+                        <span class="status-text" id="processing-status">Audio processing: Off</span>
+                    </div>
+
+                    <button class="toggle-btn primary" id="toggle-processing">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
+                        <span id="toggle-text">Start Processing</span>
+                    </button>
+
+                    <div class="control-group">
+                        <label class="control-label">Recording</label>
+                        <div class="btn-group">
+                            <button class="toggle-btn secondary" id="start-record" disabled>
+                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>
+                                Record
+                            </button>
+                            <button class="toggle-btn danger" id="stop-record" disabled style="display: none;">
+                                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                                Stop &amp; Save
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Right Panel: Visualizer & Audio Player -->
+            <main class="main-content">
+                <!-- Real-time Visualizer -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <span class="panel-title">Real-time Visualizer</span>
+                    </div>
+                    <div class="panel-content" style="padding: 0;">
+                        <div class="visualizer">
+                            <canvas id="visualizer-canvas"></canvas>
+                            <div class="visualizer-overlay" id="visualizer-overlay">Audio visualizer will appear here when processing starts</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Audio File Player -->
+                <div class="audio-section">
+                    <div class="audio-section-header">
+                        <span class="audio-section-title">Audio File Player</span>
+                    </div>
+                    <div class="audio-player">
+                        <div class="file-dropzone" id="dropzone">
+                            <div class="audio-empty">
+                                <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                    <polyline points="17 8 12 3 7 8"/>
+                                    <line x1="12" y1="3" x2="12" y2="15"/>
+                                </svg>
+                                <div class="dropzone-text">Drop an audio file here or click to browse</div>
+                                <div class="dropzone-hint">Supports: MP3, WAV, OGG, FLAC, M4A, WebM</div>
+                                <input type="file" id="file-input" accept="audio/*" style="display: none;">
+                            </div>
+                            <div class="audio-loaded">
+                                <div class="audio-info">
+                                    <div class="audio-info-icon">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+                                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                                            <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                                        </svg>
+                                    </div>
+                                    <div class="audio-info-details">
+                                        <div class="audio-info-name" id="loaded-file-name">Audio file loaded</div>
+                                        <div class="audio-info-meta" id="loaded-file-meta">Duration: --:-- • Size: -- KB</div>
+                                    </div>
+                                </div>
+                                <div class="audio-controls">
+                                    <button class="audio-btn" id="audio-prev" title="Restart">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="4" x2="5" y2="20"/></svg>
+                                    </button>
+                                    <button class="audio-btn primary" id="audio-play" title="Play">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                                    </button>
+                                    <button class="audio-btn" id="audio-pause" title="Pause" style="display: none;">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+                                    </button>
+                                    <button class="audio-btn" id="audio-stop" title="Stop">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                                    </button>
+                                    <div class="progress-bar" id="progress-bar" title="Click to seek">
+                                        <div class="progress-fill" id="progress-fill"></div>
+                                    </div>
+                                    <span class="time-display" id="time-display">0:00 / 0:00</span>
+                                    <input type="range" id="volume-slider" min="0" max="100" value="80" style="width: 80px;" title="Volume">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Effect Chain Visualization -->
+                <div class="effect-viz">
+                    <div class="effect-viz-title">Active Effect Chain</div>
+                    <div class="effect-chain" id="effect-chain">
+                        <span class="effect-node source">🎤 Input</span>
+                        <span class="arrow">→</span>
+                        <span class="effect-node" data-effect="pitch">Pitch</span>
+                        <span class="arrow">→</span>
+                        <span class="effect-node" data-effect="formant">Formant</span>
+                        <span class="arrow">→</span>
+                        <span class="effect-node" data-effect="ring">Ring Mod</span>
+                        <span class="arrow">→</span>
+                        <span class="effect-node" data-effect="distortion">Distortion</span>
+                        <span class="arrow">→</span>
+                        <span class="effect-node" data-effect="filter">Filter</span>
+                        <span class="arrow">→</span>
+                        <span class="effect-node" data-effect="echo">Echo</span>
+                        <span class="arrow">→</span>
+                        <span class="effect-node" data-effect="reverb">Reverb</span>
+                        <span class="arrow">→</span>
+                        <span class="effect-node output">🔊 Output</span>
+                    </div>
+                </div>
+
+                <!-- Download Section -->
+                <div class="download-section">
+                    <div class="panel-header">
+                        <span class="panel-title">Export</span>
+                    </div>
+                    <div class="panel-content">
+                        <button class="toggle-btn secondary download-btn" id="download-recorded" disabled>
+                            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            Download Last Recording (WAV)
+                        </button>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <footer>
+            Built with Web Audio API • <a href="#" id="github-link">View Source</a> • Voice Changer Pro v1.0
+        </footer>
+    </div>
+
+    <div class="toast-container" id="toast-container"></div>
+
+    <script>
+/* ==========================================================================
+   VOICE CHANGER PRO - Web Audio Application
+   ========================================================================== */
+
+// ============================================================================
+// EFFECT PRESETS
+// ============================================================================
+const PRESETS = {
+    none: { name: 'None (Clean)' },
+    robot: {
+        name: '🤖 Robot Voice',
+        pitch: 0, formant: 1.0, ringMod: 30, distortion: 15,
+        echoDelay: 0, echoFeedback: 0, reverbMix: 0, lowpass: 8000, highpass: 200
+    },
+    chipmunk: {
+        name: '🐿️ Chipmunk',
+        pitch: 12, formant: 1.4, ringMod: 0, distortion: 0,
+        echoDelay: 0, echoFeedback: 0, reverbMix: 0, lowpass: 20000, highpass: 20
+    },
+    deep: {
+        name: '🎭 Deep Voice',
+        pitch: -7, formant: 0.7, ringMod: 0, distortion: 5,
+        echoDelay: 0, echoFeedback: 0, reverbMix: 10, lowpass: 20000, highpass: 20
+    },
+    alien: {
+        name: '👽 Alien',
+        pitch: 5, formant: 1.5, ringMod: 45, distortion: 10,
+        echoDelay: 150, echoFeedback: 30, reverbMix: 20, lowpass: 20000, highpass: 20
+    },
+    radio: {
+        name: '📻 Vintage Radio',
+        pitch: 0, formant: 1.0, ringMod: 0, distortion: 20,
+        echoDelay: 0, echoFeedback: 0, reverbMix: 15, lowpass: 4000, highpass: 500
+    },
+    telephone: {
+        name: '☎️ Telephone',
+        pitch: 0, formant: 1.0, ringMod: 0, distortion: 10,
+        echoDelay: 0, echoFeedback: 0, reverbMix: 0, lowpass: 3400, highpass: 300
+    },
+    underwater: {
+        name: '🌊 Underwater',
+        pitch: -2, formant: 0.85, ringMod: 0, distortion: 0,
+        echoDelay: 80, echoFeedback: 40, reverbMix: 40, lowpass: 800, highpass: 100
+    },
+    megaphone: {
+        name: '📢 Megaphone',
+        pitch: 0, formant: 1.0, ringMod: 0, distortion: 25,
+        echoDelay: 0, echoFeedback: 0, reverbMix: 0, lowpass: 5000, highpass: 400
+    },
+    ghost: {
+        name: '👻 Ghost',
+        pitch: 3, formant: 1.2, ringMod: 0, distortion: 0,
+        echoDelay: 300, echoFeedback: 50, reverbMix: 60, lowpass: 20000, highpass: 20
+    },
+    announcer: {
+        name: '🎤 Announcer',
+        pitch: -2, formant: 0.9, ringMod: 0, distortion: 5,
+        echoDelay: 0, echoFeedback: 0, reverbMix: 10, lowpass: 20000, highpass: 100
+    },
+    distortion: {
+        name: '🎸 Distortion',
+        pitch: 0, formant: 1.0, ringMod: 0, distortion: 60,
+        echoDelay: 0, echoFeedback: 0, reverbMix: 0, lowpass: 20000, highpass: 20
+    }
+};
+
+// ============================================================================
+// STATE
+// ============================================================================
+const state = {
+    audioContext: null,
+    sourceNode: null,
+    microphoneStream: null,
+    fileBuffer: null,
+    fileSource: null,
+    gainNode: null,
+    pitchNode: null,
+    formantNode: null,
+    ringModNode: null,
+    distortionNode: null,
+    lowpassFilter: null,
+    highpassFilter: null,
+    delayNode: null,
+    feedbackGain: null,
+    convolverNode: null,
+    analyser: null,
+    mediaRecorder: null,
+    recordedChunks: [],
+    isProcessing: false,
+    isRecording: false,
+    isPlayingFile: false,
+    currentPreset: 'none',
+    customSettings: {
+        pitch: 0, formant: 1, ringMod: 0, distortion: 0,
+        echoDelay: 0, echoFeedback: 0, reverbMix: 0,
+        lowpass: 20000, highpass: 20
+    },
+    intensity: 1.0,
+    animationId: null,
+    ttsUtterance: null,
+    voices: []
+};
+
+// ============================================================================
+// DOM ELEMENTS
+// ============================================================================
+const els = {
+    sourceSelect: document.getElementById('source-select'),
+    micStatusGroup: document.getElementById('mic-status-group'),
+    fileControls: document.getElementById('file-controls'),
+    fileName: document.getElementById('file-name'),
+    clearFile: document.getElementById('clear-file'),
+    ttsControls: document.getElementById('tts-controls'),
+    ttsText: document.getElementById('tts-text'),
+    ttsVoice: document.getElementById('tts-voice'),
+    ttsEffect: document.getElementById('tts-effect'),
+    ttsSpeak: document.getElementById('tts-speak'),
+    ttsStop: document.getElementById('tts-stop'),
+    effectPreset: document.getElementById('effect-preset'),
+    customControls: document.getElementById('custom-controls'),
+    pitchShift: document.getElementById('pitch-shift'),
+    pitchValue: document.getElementById('pitch-value'),
+    formantShift: document.getElementById('formant-shift'),
+    formantValue: document.getElementById('formant-value'),
+    echoDelay: document.getElementById('echo-delay'),
+    echoDelayValue: document.getElementById('echo-delay-value'),
+    echoFeedback: document.getElementById('echo-feedback'),
+    echoFbValue: document.getElementById('echo-fb-value'),
+    reverbMix: document.getElementById('reverb-mix'),
+    reverbValue: document.getElementById('reverb-value'),
+    distortion: document.getElementById('distortion'),
+    distValue: document.getElementById('dist-value'),
+    ringMod: document.getElementById('ring-mod'),
+    ringValue: document.getElementById('ring-value'),
+    lowpass: document.getElementById('lowpass'),
+    lowpassValue: document.getElementById('lowpass-value'),
+    highpass: document.getElementById('highpass'),
+    highpassValue: document.getElementById('highpass-value'),
+    intensity: document.getElementById('intensity'),
+    intensityValue: document.getElementById('intensity-value'),
+    micDot: document.getElementById('mic-dot'),
+    micStatusText: document.getElementById('mic-status-text'),
+    processingDot: document.getElementById('processing-dot'),
+    processingStatus: document.getElementById('processing-status'),
+    toggleProcessing: document.getElementById('toggle-processing'),
+    toggleText: document.getElementById('toggle-text'),
+    startRecord: document.getElementById('start-record'),
+    stopRecord: document.getElementById('stop-record'),
+    visualizerCanvas: document.getElementById('visualizer-canvas'),
+    visualizerOverlay: document.getElementById('visualizer-overlay'),
+    dropzone: document.getElementById('dropzone'),
+    fileInput: document.getElementById('file-input'),
+    audioPlay: document.getElementById('audio-play'),
+    audioPause: document.getElementById('audio-pause'),
+    audioStop: document.getElementById('audio-stop'),
+    audioPrev: document.getElementById('audio-prev'),
+    progressBar: document.getElementById('progress-bar'),
+    progressFill: document.getElementById('progress-fill'),
+    timeDisplay: document.getElementById('time-display'),
+    volumeSlider: document.getElementById('volume-slider'),
+    effectChain: document.getElementById('effect-chain'),
+    downloadRecorded: document.getElementById('download-recorded'),
+    loadedFileName: document.getElementById('loaded-file-name'),
+    loadedFileMeta: document.getElementById('loaded-file-meta'),
+    toastContainer: document.getElementById('toast-container')
+};
+
+// ============================================================================
+// UTILITY FUNCTIONS
+// ============================================================================
+function showToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    const icons = {
+        info: '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+        success: '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>',
+        error: '<svg class="toast-icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>'
+    };
+    toast.innerHTML = `${icons[type]}<span class="toast-message">${message}</span>`;
+    els.toastContainer.appendChild(toast);
+    setTimeout(() => toast.remove(), 4000);
+}
+
+function formatTime(seconds) {
+    if (!seconds || !isFinite(seconds)) return '0:00';
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+function formatFileSize(bytes) {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+// ============================================================================
+// AUDIO CONTEXT INITIALIZATION
+// ============================================================================
+async function initAudioContext() {
+    if (state.audioContext) return state.audioContext;
+
+    state.audioContext = new (window.AudioContext || window.webkitAudioContext)({
+        latencyHint: 'interactive',
+        sampleRate: 48000
+    });
+
+    // Create master gain
+    state.gainNode = state.audioContext.createGain();
+    state.gainNode.gain.value = 1.0;
+
+    // Create analyser for visualization
+    state.analyser = state.audioContext.createAnalyser();
+    state.analyser.fftSize = 2048;
+    state.analyser.smoothingTimeConstant = 0.8;
+
+    // Create effect nodes (initially bypassed)
+    createEffectNodes();
+
+    // Connect chain: gain -> effects -> analyser -> destination
+    connectEffectChain();
+
+    // Resume context if suspended (browser policy)
+    if (state.audioContext.state === 'suspended') {
+        await state.audioContext.resume();
+    }
+
+    return state.audioContext;
+}
+
+function createEffectNodes() {
+    const ctx = state.audioContext;
+
+    // Pitch shifter (using ScriptProcessor for simplicity; AudioWorklet would be better)
+    state.pitchNode = ctx.createScriptProcessor(4096, 1, 1);
+    state.pitchNode.onaudioprocess = processPitchShift;
+
+    // Formant shifter (simplified - using another script processor)
+    state.formantNode = ctx.createScriptProcessor(4096, 1, 1);
+    state.formantNode.onaudioprocess = processFormantShift;
+
+    // Ring modulator
+    state.ringModNode = ctx.createScriptProcessor(1024, 1, 1);
+    state.ringModNode.onaudioprocess = processRingMod;
+
+    // Distortion
+    state.distortionNode = ctx.createScriptProcessor(1024, 1, 1);
+    state.distortionNode.onaudioprocess = processDistortion;
+
+    // Filters
+    state.lowpassFilter = ctx.createBiquadFilter();
+    state.lowpassFilter.type = 'lowpass';
+    state.lowpassFilter.frequency.value = 20000;
+    state.lowpassFilter.Q.value = 1;
+
+    state.highpassFilter = ctx.createBiquadFilter();
+    state.highpassFilter.type = 'highpass';
+    state.highpassFilter.frequency.value = 20;
+    state.highpassFilter.Q.value = 1;
+
+    // Echo (delay + feedback)
+    state.delayNode = ctx.createDelay(2.0);
+    state.delayNode.delayTime.value = 0;
+    state.feedbackGain = ctx.createGain();
+    state.feedbackGain.gain.value = 0;
+    state.delayNode.connect(state.feedbackGain);
+    state.feedbackGain.connect(state.delayNode);
+
+    // Reverb (convolver with generated impulse response)
+    state.convolverNode = ctx.createConvolver();
+    generateImpulseResponse();
+}
+
+function connectEffectChain() {
+    // Disconnect everything first
+    if (state.gainNode) {
+        try { state.gainNode.disconnect(); } catch (e) {}
+    }
+
+    const nodes = [
+        state.gainNode,
+        state.pitchNode,
+        state.formantNode,
+        state.ringModNode,
+        state.distortionNode,
+        state.highpassFilter,
+        state.lowpassFilter,
+        state.delayNode,
+        state.convolverNode,
+        state.analyser,
+        state.audioContext.destination
+    ];
+
+    // Connect only nodes that should be active based on settings
+    let lastNode = state.gainNode;
+    const activeEffects = getActiveEffects();
+
+    if (activeEffects.pitch) { lastNode.connect(state.pitchNode); lastNode = state.pitchNode; }
+    if (activeEffects.formant) { lastNode.connect(state.formantNode); lastNode = state.formantNode; }
+    if (activeEffects.ringMod) { lastNode.connect(state.ringModNode); lastNode = state.ringModNode; }
+    if (activeEffects.distortion) { lastNode.connect(state.distortionNode); lastNode = state.distortionNode; }
+    if (activeEffects.highpass) { lastNode.connect(state.highpassFilter); lastNode = state.highpassFilter; }
+    if (activeEffects.lowpass) { lastNode.connect(state.lowpassFilter); lastNode = state.lowpassFilter; }
+    if (activeEffects.echo) { lastNode.connect(state.delayNode); lastNode = state.delayNode; }
+    if (activeEffects.reverb) { lastNode.connect(state.convolverNode); lastNode = state.convolverNode; }
+
+    lastNode.connect(state.analyser);
+    state.analyser.connect(state.audioContext.destination);
+
+    updateEffectChainUI(activeEffects);
+}
+
+function getActiveEffects() {
+    const s = state.currentPreset === 'custom' ? state.customSettings : (PRESETS[state.currentPreset] || {});
+    const intensity = state.intensity;
+
+    return {
+        pitch: (s.pitch || 0) !== 0,
+        formant: (s.formant || 1) !== 1,
+        ringMod: (s.ringMod || 0) > 0,
+        distortion: (s.distortion || 0) > 0,
+        highpass: (s.highpass || 20) > 20,
+        lowpass: (s.lowpass || 20000) < 20000,
+        echo: (s.echoDelay || 0) > 0 && (s.echoFeedback || 0) > 0,
+        reverb: (s.reverbMix || 0) > 0
+    };
+}
+
+function updateEffectChainUI(active) {
+    const nodes = els.effectChain.querySelectorAll('.effect-node[data-effect]');
+    nodes.forEach(node => {
+        const effect = node.dataset.effect;
+        if (active[effect]) {
+            node.classList.add('active');
+        } else {
+            node.classList.remove('active');
+        }
+    });
+}
+
+// ============================================================================
+// AUDIO PROCESSING FUNCTIONS (ScriptProcessor callbacks)
+// ============================================================================
+let pitchPhase = 0;
+let pitchBuffer = [];
+let pitchReadIndex = 0;
+
+function processPitchShift(e) {
+    const input = e.inputBuffer.getChannelData(0);
+    const output = e.outputBuffer.getChannelData(0);
+    const preset = state.currentPreset === 'custom' ? state.customSettings : (PRESETS[state.currentPreset] || {});
+    const semitones = (preset.pitch || 0) * state.intensity;
+    const ratio = Math.pow(2, semitones / 12);
+
+    // Simple pitch shifting via resampling (low quality but functional)
+    // For production, use AudioWorklet with proper pitch shifting algorithm
+    const bufferSize = input.length;
+    for (let i = 0; i < bufferSize; i++) {
+        const readPos = pitchReadIndex;
+        if (readPos < pitchBuffer.length) {
+            output[i] = pitchBuffer[Math.floor(readPos)] * state.intensity;
+        } else {
+            output[i] = 0;
+        }
+        pitchReadIndex += ratio;
+        if (pitchReadIndex >= pitchBuffer.length) pitchReadIndex = 0;
+    }
+
+    // Fill buffer for next block
+    for (let i = 0; i < bufferSize; i++) {
+        pitchBuffer.push(input[i]);
+        if (pitchBuffer.length > 8192) pitchBuffer.shift();
+    }
+}
+
+let formantPhase = 0;
+
+function processFormantShift(e) {
+    const input = e.inputBuffer.getChannelData(0);
+    const output = e.outputBuffer.getChannelData(0);
+    const preset = state.currentPreset === 'custom' ? state.customSettings : (PRESETS[state.currentPreset] || {});
+    const formant = (preset.formant || 1) * state.intensity + (1 - state.intensity);
+
+    // Simple formant shifting via spectral envelope manipulation (approximation)
+    // Real implementation would use LPC or cepstral analysis
+    for (let i = 0; i < input.length; i++) {
+        // Apply a simple resonance emphasis based on formant factor
+        const emphasis = 1 + (formant - 1) * 0.3 * Math.sin(formantPhase);
+        output[i] = input[i] * emphasis;
+    }
+    formantPhase += 0.01;
+}
+
+let ringPhase = 0;
+
+function processRingMod(e) {
+    const input = e.inputBuffer.getChannelData(0);
+    const output = e.outputBuffer.getChannelData(0);
+    const preset = state.currentPreset === 'custom' ? state.customSettings : (PRESETS[state.currentPreset] || {});
+    const freq = (preset.ringMod || 0) * state.intensity;
+
+    if (freq <= 0) {
+        output.set(input);
+        return;
+    }
+
+    const sampleRate = state.audioContext.sampleRate;
+    const phaseInc = (freq * 2 * Math.PI) / sampleRate;
+
+    for (let i = 0; i < input.length; i++) {
+        const modulator = Math.sin(ringPhase);
+        // Ring modulation: multiply by carrier (creates sum/difference frequencies)
+        output[i] = input[i] * (0.5 + 0.5 * modulator);
+        ringPhase += phaseInc;
+        if (ringPhase > Math.PI * 2) ringPhase -= Math.PI * 2;
+    }
+}
+
+function processDistortion(e) {
+    const input = e.inputBuffer.getChannelData(0);
+    const output = e.outputBuffer.getChannelData(0);
+    const preset = state.currentPreset === 'custom' ? state.customSettings : (PRESETS[state.currentPreset] || {});
+    const amount = (preset.distortion || 0) / 100 * state.intensity;
+
+    if (amount <= 0) {
+        output.set(input);
+        return;
+    }
+
+    const drive = 1 + amount * 20;
+    for (let i = 0; i < input.length; i++) {
+        let x = input[i] * drive;
+        // Soft clipping using tanh
+        x = Math.tanh(x);
+        // Compensate gain
+        output[i] = x / Math.tanh(drive);
+    }
+}
+
+function generateImpulseResponse() {
+    const preset = state.currentPreset === 'custom' ? state.customSettings : (PRESETS[state.currentPreset] || {});
+    const reverbMix = (preset.reverbMix || 0) / 100 * state.intensity;
+
+    if (reverbMix <= 0) {
+        state.convolverNode.buffer = null;
+        return;
+    }
+
+    const ctx = state.audioContext;
+    const sampleRate = ctx.sampleRate;
+    const duration = 1.5;
+    const length = sampleRate * duration;
+    const impulse = ctx.createBuffer(2, length, sampleRate);
+
+    for (let channel = 0; channel < 2; channel++) {
+        const channelData = impulse.getChannelData(channel);
+        for (let i = 0; i < length; i++) {
+            const n = length - i;
+            // Exponential decay with some randomization
+            const decay = Math.pow(n / length, 2);
+            channelData[i] = (Math.random() * 2 - 1) * decay * reverbMix * 0.5;
+        }
+    }
+
+    state.convolverNode.buffer = impulse;
+}
+
+// ============================================================================
+// MICROPHONE HANDLING
+// ============================================================================
+async function startMicrophone() {
+    try {
+        state.microphoneStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+                sampleRate: 48000
+            }
+        });
+
+        state.sourceNode = state.audioContext.createMediaStreamSource(state.microphoneStream);
+        state.sourceNode.connect(state.gainNode);
+
+        els.micDot.classList.add('active');
+        els.micStatusText.textContent = 'Microphone active';
+        els.micStatusText.classList.add('active');
+        showToast('Microphone started', 'success');
+        return true;
+    } catch (err) {
+        console.error('Mic error:', err);
+        showToast('Microphone access denied: ' + err.message, 'error');
+        return false;
+    }
+}
+
+function stopMicrophone() {
+    if (state.microphoneStream) {
+        state.microphoneStream.getTracks().forEach(t => t.stop());
+        state.microphoneStream = null;
+    }
+    if (state.sourceNode) {
+        try { state.sourceNode.disconnect(); } catch (e) {}
+        state.sourceNode = null;
+    }
+    els.micDot.classList.remove('active');
+    els.micStatusText.textContent = 'Microphone inactive';
+    els.micStatusText.classList.remove('active');
+}
+
+// ============================================================================
+// FILE AUDIO HANDLING
+// ============================================================================
+async function loadAudioFile(file) {
+    try {
+        const arrayBuffer = await file.arrayBuffer();
+        state.fileBuffer = await state.audioContext.decodeAudioData(arrayBuffer);
+
+        els.fileName.textContent = file.name;
+        els.fileControls.style.display = 'block';
+        els.dropzone.classList.add('has-file');
+        els.loadedFileName.textContent = file.name;
+        els.loadedFileMeta.textContent = `Duration: ${formatTime(state.fileBuffer.duration)} • Size: ${formatFileSize(file.size)}`;
+
+        showToast(`Loaded: ${file.name}`, 'success');
+        return true;
+    } catch (err) {
+        console.error('File load error:', err);
+        showToast('Failed to load audio file', 'error');
+        return false;
+    }
+}
+
+function clearAudioFile() {
+    state.fileBuffer = null;
+    stopFilePlayback();
+    els.fileControls.style.display = 'none';
+    els.dropzone.classList.remove('has-file');
+    els.fileName.textContent = 'No file selected';
+}
+
+function playFile() {
+    if (!state.fileBuffer || !state.audioContext) return;
+
+    stopFilePlayback();
+
+    state.fileSource = state.audioContext.createBufferSource();
+    state.fileSource.buffer = state.fileBuffer;
+    state.fileSource.connect(state.gainNode);
+    state.fileSource.loop = false;
+
+    state.fileSource.onended = () => {
+        state.isPlayingFile = false;
+        updateFilePlayUI(false);
+    };
+
+    state.fileSource.start(0);
+    state.isPlayingFile = true;
+    updateFilePlayUI(true);
+}
+
+function pauseFile() {
+    if (state.fileSource && state.isPlayingFile) {
+        // Can't pause BufferSource directly, need to stop and track position
+        // Simplified: just stop
+        stopFilePlayback();
+    }
+}
+
+function stopFilePlayback() {
+    if (state.fileSource) {
+        try {
+            state.fileSource.stop();
+            state.fileSource.disconnect();
+        } catch (e) {}
+        state.fileSource = null;
+    }
+    state.isPlayingFile = false;
+    updateFilePlayUI(false);
+}
+
+function updateFilePlayUI(playing) {
+    els.audioPlay.style.display = playing ? 'none' : 'flex';
+    els.audioPause.style.display = playing ? 'flex' : 'none';
+}
+
+// ============================================================================
+// TEXT-TO-SPEECH
+// ============================================================================
+function loadVoices() {
+    state.voices = speechSynthesis.getVoices();
+    els.ttsVoice.innerHTML = '<option value="">Default Browser Voice</option>';
+    state.voices.forEach((voice, i) => {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = `${voice.name} (${voice.lang})${voice.default ? ' — Default' : ''}`;
+        els.ttsVoice.appendChild(opt);
+    });
+}
+
+function speakText() {
+    const text = els.ttsText.value.trim();
+    if (!text) { showToast('Enter text to speak', 'error'); return; }
+
+    // Stop any current speech
+    speechSynthesis.cancel();
+
+    state.ttsUtterance = new SpeechSynthesisUtterance(text);
+
+    const voiceIdx = els.ttsVoice.value;
+    if (voiceIdx !== '') {
+        state.ttsUtterance.voice = state.voices[parseInt(voiceIdx)];
+    }
+
+    // Apply effect via pitch/rate
+    const effect = els.ttsEffect.value;
+    switch (effect) {
+        case 'robot':
+            state.ttsUtterance.rate = 1.1;
+            state.ttsUtterance.pitch = 1.5;
+            break;
+        case 'echo':
+            state.ttsUtterance.rate = 0.85;
+            state.ttsUtterance.pitch = 0.9;
+            break;
+        case 'pitch-up':
+            state.ttsUtterance.pitch = 1.8;
+            state.ttsUtterance.rate = 1.1;
+            break;
+        case 'pitch-down':
+            state.ttsUtterance.pitch = 0.5;
+            state.ttsUtterance.rate = 0.9;
+            break;
+    }
+
+    state.ttsUtterance.onend = () => {
+        state.ttsUtterance = null;
+    };
+
+    speechSynthesis.speak(state.ttsUtterance);
+    showToast('Speaking...', 'info');
+}
+
+function stopTTS() {
+    speechSynthesis.cancel();
+    state.ttsUtterance = null;
+    showToast('Speech stopped', 'info');
+}
+
+// ============================================================================
+// PROCESSING TOGGLE
+// ============================================================================
+async function toggleProcessing() {
+    if (state.isProcessing) {
+        await stopProcessing();
+    } else {
+        await startProcessing();
+    }
+}
+
+async function startProcessing() {
+    await initAudioContext();
+
+    const source = els.sourceSelect.value;
+    let started = false;
+
+    switch (source) {
+        case 'microphone':
+            started = await startMicrophone();
+            break;
+        case 'file':
+            if (!state.fileBuffer) {
+                showToast('Please load an audio file first', 'error');
+                return;
+            }
+            playFile();
+            started = true;
+            break;
+        case 'tts':
+            speakText();
+            started = true;
+            break;
+    }
+
+    if (!started) return;
+
+    state.isProcessing = true;
+    updateProcessingUI(true);
+    startVisualizer();
+    showToast('Audio processing started', 'success');
+}
+
+async function stopProcessing() {
+    state.isProcessing = false;
+
+    stopMicrophone();
+    stopFilePlayback();
+    stopTTS();
+    stopVisualizer();
+    stopRecording();
+
+    updateProcessingUI(false);
+    showToast('Audio processing stopped', 'info');
+}
+
+function updateProcessingUI(processing) {
+    els.toggleText.textContent = processing ? 'Stop Processing' : 'Start Processing';
+    els.toggleProcessing.classList.toggle('danger', processing);
+    els.toggleProcessing.classList.toggle('primary', !processing);
+    els.toggleProcessing.querySelector('.icon').innerHTML = processing
+        ? '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
+        : '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>';
+
+    els.processingDot.classList.toggle('active', processing);
+    els.processingStatus.textContent = processing ? 'Audio processing: On' : 'Audio processing: Off';
+    els.processingStatus.classList.toggle('active', processing);
+
+    els.startRecord.disabled = !processing;
+}
+
+// ============================================================================
+// RECORDING
+// ============================================================================
+function startRecording() {
+    if (!state.audioContext) return;
+
+    const dest = state.audioContext.createMediaStreamDestination();
+    state.analyser.connect(dest);
+
+    state.mediaRecorder = new MediaRecorder(dest.stream, {
+        mimeType: 'audio/webm;codecs=opus'
+    });
+
+    state.recordedChunks = [];
+
+    state.mediaRecorder.ondataavailable = (e) => {
+        if (e.data.size > 0) state.recordedChunks.push(e.data);
+    };
+
+    state.mediaRecorder.onstop = () => {
+        const blob = new Blob(state.recordedChunks, { type: 'audio/webm' });
+        state.lastRecording = blob;
+        els.downloadRecorded.disabled = false;
+        showToast('Recording saved - click Download to save as WAV', 'success');
+    };
+
+    state.mediaRecorder.start(100);
+    state.isRecording = true;
+
+    els.startRecord.style.display = 'none';
+    els.stopRecord.style.display = 'flex';
+    showToast('Recording started', 'info');
+}
+
+function stopRecording() {
+    if (state.mediaRecorder && state.isRecording) {
+        state.mediaRecorder.stop();
+        state.isRecording = false;
+        els.startRecord.style.display = 'flex';
+        els.stopRecord.style.display = 'none';
+    }
+}
+
+// ============================================================================
+// DOWNLOAD RECORDING (Convert to WAV)
+// ============================================================================
+async function downloadRecording() {
+    if (!state.lastRecording) return;
+
+    try {
+        showToast('Converting to WAV...', 'info');
+
+        const arrayBuffer = await state.lastRecording.arrayBuffer();
+        const audioBuffer = await state.audioContext.decodeAudioData(arrayBuffer);
+        const wavBlob = audioBufferToWav(audioBuffer);
+
+        const url = URL.createObjectURL(wavBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `voice-changer-${Date.now()}.wav`;
+        a.click();
+        URL.revokeObjectURL(url);
+
+        showToast('Recording downloaded!', 'success');
+    } catch (err) {
+        console.error('Download error:', err);
+        showToast('Failed to convert recording', 'error');
+    }
+}
+
+function audioBufferToWav(buffer) {
+    const numChannels = buffer.numberOfChannels;
+    const sampleRate = buffer.sampleRate;
+    const length = buffer.length;
+    const bytesPerSample = 2;
+    const blockAlign = numChannels * bytesPerSample;
+    const byteRate = sampleRate * blockAlign;
+    const dataSize = length * blockAlign;
+    const bufferSize = 44 + dataSize;
+
+    const arrayBuffer = new ArrayBuffer(bufferSize);
+    const view = new DataView(arrayBuffer);
+
+    // RIFF header
+    writeString(view, 0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    writeString(view, 8, 'WAVE');
+
+    // fmt chunk
+    writeString(view, 12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, byteRate, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, 16, true); // bits per sample
+
+    // data chunk
+    writeString(view, 36, 'data');
+    view.setUint32(40, dataSize, true);
+
+    // Write sample data
+    let offset = 44;
+    for (let i = 0; i < length; i++) {
+        for (let ch = 0; ch < numChannels; ch++) {
+            const sample = Math.max(-1, Math.min(1, buffer.getChannelData(ch)[i]));
+            view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+            offset += 2;
+        }
+    }
+
+    return new Blob([arrayBuffer], { type: 'audio/wav' });
+}
+
+function writeString(view, offset, str) {
+    for (let i = 0; i < str.length; i++) {
+        view.setUint8(offset + i, str.charCodeAt(i));
+    }
+}
+
+// ============================================================================
+// VISUALIZER
+// ============================================================================
+function startVisualizer() {
+    const canvas = els.visualizerCanvas;
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * devicePixelRatio;
+        canvas.height = rect.height * devicePixelRatio;
+        ctx.scale(devicePixelRatio, devicePixelRatio);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    els.visualizerOverlay.style.display = 'none';
+
+    const bufferLength = state.analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+    const width = canvas.width / devicePixelRatio;
+    const height = canvas.height / devicePixelRatio;
+    const barWidth = width / (bufferLength / 4);
+    let x = 0;
+
+    function draw() {
+        if (!state.isProcessing) return;
+
+        state.animationId = requestAnimationFrame(draw);
+
+        state.analyser.getByteFrequencyData(dataArray);
+
+        ctx.fillStyle = '#0d1117';
+        ctx.fillRect(0, 0, width, height);
+
+        // Draw frequency bars
+        const numBars = Math.floor(bufferLength / 4);
+        for (let i = 0; i < numBars; i++) {
+            const value = dataArray[i * 4] / 255;
+            const barHeight = value * height * 0.8;
+
+            const hue = 210 + value * 60; // Blue to cyan to green
+            ctx.fillStyle = `hsl(${hue}, 80%, 55%)`;
+            ctx.fillRect(
+                i * (barWidth + 1),
+                height - barHeight,
+                barWidth,
+                barHeight
+            );
+
+            // Mirror at bottom
+            ctx.fillRect(
+                i * (barWidth + 1),
+                0,
+                barWidth,
+                barHeight * 0.3
+            );
+        }
+
+        // Draw waveform
+        const timeData = new Uint8Array(state.analyser.frequencyBinCount);
+        state.analyser.getByteTimeDomainData(timeData);
+
+        ctx.strokeStyle = 'rgba(88, 166, 255, 0.6)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        const sliceWidth = width / timeData.length;
+        for (let i = 0; i < timeData.length; i++) {
+            const v = timeData[i] / 128.0;
+            const y = v * height / 2;
+            if (i === 0) ctx.moveTo(0, y);
+            else ctx.lineTo(i * sliceWidth, y);
+        }
+        ctx.stroke();
+    }
+
+    draw();
+}
+
+function stopVisualizer() {
+    if (state.animationId) {
+        cancelAnimationFrame(state.animationId);
+        state.animationId = null;
+    }
+    const ctx = els.visualizerCanvas.getContext('2d');
+    ctx.clearRect(0, 0, els.visualizerCanvas.width, els.visualizerCanvas.height);
+    els.visualizerOverlay.style.display = 'flex';
+}
+
+// ============================================================================
+// FILE PLAYBACK PROGRESS
+// ============================================================================
+function updateFileProgress() {
+    if (!state.fileSource || !state.fileBuffer) return;
+
+    // Can't get current time from BufferSource directly in all browsers
+    // This is a simplified version - in production use AudioWorklet or OfflineAudioContext
+    requestAnimationFrame(updateFileProgress);
+}
+
+// ============================================================================
+// UI EVENT HANDLERS
+// ============================================================================
+function setupEventListeners() {
+    // Source select
+    els.sourceSelect.addEventListener('change', async (e) => {
+        const wasProcessing = state.isProcessing;
+        if (wasProcessing) await stopProcessing();
+
+        const source = e.target.value;
+        els.micStatusGroup.style.display = source === 'microphone' ? 'flex' : 'none';
+        els.fileControls.style.display = source === 'file' && state.fileBuffer ? 'block' : 'none';
+        els.ttsControls.style.display = source === 'tts' ? 'block' : 'none';
+
+        // Reconnect effect chain for new source
+        if (state.audioContext) {
+            try { state.gainNode.disconnect(); } catch (e) {}
+            connectEffectChain();
+        }
+    });
+
+    // Effect preset
+    els.effectPreset.addEventListener('change', (e) => {
+        state.currentPreset = e.target.value;
+        els.customControls.style.display = state.currentPreset === 'custom' ? 'block' : 'none';
+
+        if (state.currentPreset !== 'custom') {
+            const preset = PRESETS[state.currentPreset];
+            if (preset) {
+                // Update custom controls to match preset
+                Object.keys(state.customSettings).forEach(key => {
+                    if (preset[key] !== undefined) {
+                        state.customSettings[key] = preset[key];
+                        const slider = document.getElementById(key.replace('Shift', '-shift').replace('Mix', '-mix').replace('Mod', '-mod').replace('pass', '-pass'));
+                        const valueEl = document.getElementById(key.replace('Shift', '-value').replace('Mix', '-value').replace('Mod', '-value').replace('pass', '-pass'));
+                        if (slider) slider.value = preset[key];
+                        if (valueEl) {
+                            if (key === 'formant') valueEl.textContent = preset[key].toFixed(2) + 'x';
+                            else if (key === 'echoDelay') valueEl.textContent = preset[key] + 'ms';
+                            else if (key === 'echoFeedback' || key === 'reverbMix' || key === 'distortion') valueEl.textContent = preset[key] + '%';
+                            else if (key === 'lowpass' || key === 'highpass') valueEl.textContent = preset[key] + 'Hz';
+                            else if (key === 'ringMod') valueEl.textContent = preset[key];
+                            else valueEl.textContent = preset[key];
+                        }
+                    }
+                });
+            }
+        }
+
+        // Reconnect effect chain
+        if (state.audioContext) {
+            connectEffectChain();
+        }
+
+        generateImpulseResponse();
+        showToast(`Effect: ${PRESETS[state.currentPreset]?.name || 'Custom'}`, 'info');
+    });
+
+    // Custom sliders
+    const customSliders = [
+        { id: 'pitch-shift', valueId: 'pitch-value', key: 'pitch', format: v => v + 'st' },
+        { id: 'formant-shift', valueId: 'formant-value', key: 'formant', format: v => parseFloat(v).toFixed(2) + 'x' },
+        { id: 'echo-delay', valueId: 'echo-delay-value', key: 'echoDelay', format: v => v + 'ms' },
+        { id: 'echo-feedback', valueId: 'echo-fb-value', key: 'echoFeedback', format: v => v + '%' },
+        { id: 'reverb-mix', valueId: 'reverb-value', key: 'reverbMix', format: v => v + '%' },
+        { id: 'distortion', valueId: 'dist-value', key: 'distortion', format: v => v + '%' },
+        { id: 'ring-mod', valueId: 'ring-value', key: 'ringMod', format: v => v },
+        { id: 'lowpass', valueId: 'lowpass-value', key: 'lowpass', format: v => v + 'Hz' },
+        { id: 'highpass', valueId: 'highpass-value', key: 'highpass', format: v => v + 'Hz' }
+    ];
+
+    customSliders.forEach(({ id, valueId, key, format }) => {
+        const slider = document.getElementById(id);
+        const valueEl = document.getElementById(valueId);
+        if (slider && valueEl) {
+            slider.addEventListener('input', () => {
+                state.customSettings[key] = parseFloat(slider.value);
+                valueEl.textContent = format(slider.value);
+                if (state.currentPreset === 'custom' && state.isProcessing) {
+                    connectEffectChain();
+                    generateImpulseResponse();
+                }
+                // Update preset selector to show 'custom'
+                if (state.currentPreset !== 'custom') {
+                    els.effectPreset.value = 'custom';
+                    state.currentPreset = 'custom';
+                    els.customControls.style.display = 'block';
+                }
+            });
+        }
+    });
+
+    // Global intensity
+    els.intensity.addEventListener('input', () => {
+        state.intensity = parseInt(els.intensity.value) / 100;
+        els.intensityValue.textContent = Math.round(state.intensity * 100) + '%';
+        if (state.isProcessing) {
+            connectEffectChain();
+            generateImpulseResponse();
+        }
+    });
+
+    // Clear file
+    els.clearFile.addEventListener('click', clearAudioFile);
+
+    // File dropzone
+    els.dropzone.addEventListener('click', (e) => {
+        if (e.target === els.dropzone || e.target.closest('.audio-empty')) {
+            els.fileInput.click();
+        }
+    });
+
+    els.dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        els.dropzone.classList.add('drag-over');
+    });
+
+    els.dropzone.addEventListener('dragleave', () => {
+        els.dropzone.classList.remove('drag-over');
+    });
+
+    els.dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        els.dropzone.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('audio/')) {
+            loadAudioFile(file);
+        }
+    });
+
+    els.fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) loadAudioFile(file);
+        e.target.value = '';
+    });
+
+    // Audio player controls
+    els.audioPlay.addEventListener('click', playFile);
+    els.audioPause.addEventListener('click', pauseFile);
+    els.audioStop.addEventListener('click', stopFilePlayback);
+    els.audioPrev.addEventListener('click', () => {
+        if (state.fileSource) {
+            const wasPlaying = state.isPlayingFile;
+            stopFilePlayback();
+            if (wasPlaying) setTimeout(playFile, 50);
+        }
+    });
+
+    els.progressBar.addEventListener('click', (e) => {
+        if (!state.fileBuffer) return;
+        const rect = els.progressBar.getBoundingClientRect();
+        const percent = (e.clientX - rect.left) / rect.width;
+        // Note: Can't seek BufferSource easily, would need to recreate
+    });
+
+    els.volumeSlider.addEventListener('input', (e) => {
+        if (state.gainNode) {
+            state.gainNode.gain.value = parseInt(e.target.value) / 100;
+        }
+    });
+
+    // TTS
+    els.ttsSpeak.addEventListener('click', speakText);
+    els.ttsStop.addEventListener('click', stopTTS);
+
+    // Processing toggle
+    els.toggleProcessing.addEventListener('click', toggleProcessing);
+
+    // Recording
+    els.startRecord.addEventListener('click', startRecording);
+    els.stopRecord.addEventListener('click', () => {
+        stopRecording();
+        // Download will be available after onstop
+    });
+
+    // Download
+    els.downloadRecorded.addEventListener('click', downloadRecording);
+
+    // Voice loading
+    speechSynthesis.onvoiceschanged = loadVoices;
+    loadVoices();
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+
+        switch (e.key.toLowerCase()) {
+            case ' ': e.preventDefault(); toggleProcessing(); break;
+            case 'r': if (state.isProcessing && !state.isRecording) startRecording(); break;
+            case 'escape': if (state.isProcessing) stopProcessing(); break;
+        }
+    });
+}
+
+// ============================================================================
+// INITIALIZATION
+// ============================================================================
+function init() {
+    setupEventListeners();
+
+    // Set initial intensity display
+    els.intensityValue.textContent = '100%';
+
+    // Hide custom controls initially
+    els.customControls.style.display = 'none';
+    els.fileControls.style.display = 'none';
+    els.ttsControls.style.display = 'none';
+
+    // Welcome toast
+    setTimeout(() => {
+        showToast('Voice Changer Pro ready — select a source and click Start Processing', 'info');
+    }, 500);
+}
+
+// Start when DOM ready
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+} else {
+    init();
+}
+    </script>
+</body>
+</html>
